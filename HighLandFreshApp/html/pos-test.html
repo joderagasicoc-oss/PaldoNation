@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>POS Test</title>
+    <script src="../js/auth.js"></script>
+</head>
+<body>
+    <h1>POS System Test</h1>
+    <div id="results"></div>
+    <script>
+        // Simulate cashier login
+        sessionStorage.setItem('user', JSON.stringify({
+            id: 1,
+            username: 'cashier',
+            role: 'Cashier'
+        }));
+        document.addEventListener('DOMContentLoaded', async function() {
+            const resultsDiv = document.getElementById('results');
+            let output = '<h2>Test Results:</h2>';
+            // Test 1: Authentication
+            const isAuth = isAuthenticated();
+            const user = getLoggedInUser();
+            output += `<p>✅ Authentication: ${isAuth ? 'PASS' : 'FAIL'}</p>`;
+            output += `<p>✅ User Role: ${user ? user.role : 'NONE'}</p>`;
+            // Test 2: Product Search API
+            try {
+                const response = await fetch('../api/ProductsAPI.php?search=milk', {
+                    credentials: 'include'
+                });
+                const result = await response.json();
+                output += `<p>✅ Product Search API: ${result.success ? 'PASS' : 'FAIL'}</p>`;
+                output += `<p>Found ${result.count || 0} products</p>`;
+                if (result.data && result.data.length > 0) {
+                    output += '<h3>Available Products:</h3><ul>';
+                    result.data.forEach(product => {
+                        output += `<li>${product.name} - ₱${product.price} (Stock: ${product.quantity_on_hand})</li>`;
+                    });
+                    output += '</ul>';
+                }
+            } catch (error) {
+                output += `<p>❌ Product Search API: FAIL - ${error.message}</p>`;
+            }
+            // Test 3: All Products API
+            try {
+                const response = await fetch('../api/ProductsAPI.php?active=1&limit=10', {
+                    credentials: 'include'
+                });
+                const result = await response.json();
+                output += `<p>✅ All Products API: ${result.success ? 'PASS' : 'FAIL'}</p>`;
+                output += `<p>Total available products: ${result.count || 0}</p>`;
+            } catch (error) {
+                output += `<p>❌ All Products API: FAIL - ${error.message}</p>`;
+            }
+            resultsDiv.innerHTML = output;
+        });
+    </script>
+</body>
+</html>

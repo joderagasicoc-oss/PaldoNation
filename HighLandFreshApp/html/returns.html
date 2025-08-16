@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Highland Fresh Returns - Product Returns & Refunds</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="../css/styles.css" rel="stylesheet">
+    <style>
+        .returns-container {
+            min-height: 100vh;
+            background: var(--hf-bg);
+        }
+
+        .returns-header {
+            background: var(--hf-primary);
+            color: white;
+            padding: 1rem 0;
+            box-shadow: var(--hf-shadow);
+        }
+
+        .receipt-lookup-section {
+            background: white;
+            border-radius: 12px;
+            box-shadow: var(--hf-shadow);
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .receipt-input-group {
+            max-width: 500px;
+        }
+
+        .receipt-input {
+            font-size: 1.1rem;
+            padding: 0.75rem;
+            border: 2px solid var(--hf-border);
+            border-radius: 8px;
+        }
+
+        .receipt-input:focus {
+            border-color: var(--hf-primary);
+            box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.1);
+        }
+
+        .return-item-row {
+            transition: all 0.2s ease;
+            border: 1px solid var(--hf-border);
+        }
+
+        .return-item-row:hover {
+            border-color: var(--hf-primary);
+            box-shadow: var(--hf-shadow-sm);
+        }
+
+        .return-item-row.selected {
+            border-color: var(--hf-primary);
+            background-color: rgba(25, 135, 84, 0.05);
+        }
+
+        .return-history-section {
+            background: white;
+            border-radius: 12px;
+            box-shadow: var(--hf-shadow);
+        }
+
+        .status-badge {
+            font-size: 0.875rem;
+            padding: 0.375rem 0.75rem;
+        }
+
+        .quick-actions {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .quick-action-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 2px solid var(--hf-border);
+            flex: 1;
+        }
+
+        .quick-action-card:hover {
+            border-color: var(--hf-primary);
+            transform: translateY(-2px);
+            box-shadow: var(--hf-shadow);
+        }
+
+        .quick-action-icon {
+            font-size: 2rem;
+            color: var(--hf-primary);
+            margin-bottom: 1rem;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .loading-spinner {
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .quick-actions {
+                flex-direction: column;
+            }
+            
+            .receipt-lookup-section {
+                padding: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="returns-container">
+        <!-- Highland Fresh Returns Header -->
+        <div class="returns-header">
+            <div class="container">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h4 class="mb-0">
+                            <i class="bi bi-arrow-return-left me-2"></i>Highland Fresh Returns
+                        </h4>
+                        <small>Product Returns & Refunds Management</small>
+                    </div>
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="text-end">
+                            <div class="fw-bold" id="currentUser">Loading...</div>
+                            <small id="currentTime"></small>
+                        </div>
+                        <a href="pos.html" class="btn btn-outline-light btn-sm">
+                            <i class="bi bi-arrow-left me-1"></i>Back to POS
+                        </a>
+                        <button type="button" class="btn btn-outline-light btn-sm" onclick="logout()">
+                            <i class="bi bi-box-arrow-right me-1"></i>Logout
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="container mt-4">
+            <!-- Quick Actions -->
+            <div class="quick-actions">
+                <div class="quick-action-card" onclick="focusReceiptInput()">
+                    <div class="quick-action-icon">
+                        <i class="bi bi-search"></i>
+                    </div>
+                    <h6>Lookup Receipt</h6>
+                    <p class="text-muted small mb-0">Find sale by receipt number</p>
+                </div>
+                <div class="quick-action-card" onclick="showReturnHistory()">
+                    <div class="quick-action-icon">
+                        <i class="bi bi-clock-history"></i>
+                    </div>
+                    <h6>Return History</h6>
+                    <p class="text-muted small mb-0">View recent returns</p>
+                </div>
+                <div class="quick-action-card" onclick="showEligibleSales()" id="eligibleSalesCard">
+                    <div class="quick-action-icon">
+                        <i class="bi bi-list-ul"></i>
+                    </div>
+                    <h6>Eligible Sales</h6>
+                    <p class="text-muted small mb-0">Browse returnable sales</p>
+                </div>
+            </div>
+
+            <!-- Receipt Lookup Section -->
+            <div class="receipt-lookup-section">
+                <div class="text-center mb-4">
+                    <h5 class="mb-3">
+                        <i class="bi bi-receipt me-2" style="color: var(--hf-primary);"></i>
+                        Find Sale by Receipt Number
+                    </h5>
+                    <p class="text-muted">Enter or scan the receipt number to start processing a return</p>
+                </div>
+
+                <form id="receiptLookupForm" class="d-flex justify-content-center">
+                    <div class="receipt-input-group">
+                        <div class="input-group">
+                            <span class="input-group-text bg-white border-end-0">
+                                <i class="bi bi-upc-scan" style="color: var(--hf-primary);"></i>
+                            </span>
+                            <input type="text" 
+                                   class="form-control receipt-input border-start-0" 
+                                   id="receiptNumberInput"
+                                   placeholder="Scan or enter receipt number (e.g., SALE20250001)"
+                                   autocomplete="off"
+                                   autofocus>
+                            <button class="btn btn-primary px-4" type="submit">
+                                <i class="bi bi-search me-1"></i>Lookup
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="text-center mt-3">
+                    <small class="text-muted">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Receipts are eligible for return within 30 days of purchase
+                    </small>
+                </div>
+            </div>
+
+            <!-- Sale Details (Hidden initially) -->
+            <div id="saleDetails" style="display: none;">
+                <!-- Sale details will be populated by JavaScript -->
+            </div>
+
+            <!-- Return Items Selection (Hidden initially) -->
+            <div id="returnItemsSelection" style="display: none;">
+                <!-- Return items selection will be populated by JavaScript -->
+            </div>
+
+            <!-- Return History Section -->
+            <div class="return-history-section">
+                <div class="card-header bg-white border-bottom">
+                    <h6 class="mb-0">
+                        <i class="bi bi-clock-history me-2" style="color: var(--hf-primary);"></i>
+                        Recent Returns
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div id="returnHistory">
+                        <div class="text-center text-muted p-4">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading return history...</span>
+                            </div>
+                            <p class="mt-2">Loading recent returns...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Processing...</span>
+            </div>
+            <p class="mt-2 mb-0" id="loadingMessage">Processing request...</p>
+        </div>
+    </div>
+
+    <!-- Status Messages -->
+    <div id="statusMessage" class="position-fixed top-0 end-0 p-3" style="z-index: 1100; display: none;">
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i>
+            <span id="statusText">Success message</span>
+            <button type="button" class="btn-close" onclick="hideStatus()"></button>
+        </div>
+    </div>
+
+    <!-- Return Details Modal -->
+    <div class="modal fade" id="returnDetailsModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">
+                        <i class="bi bi-arrow-return-left me-2"></i>Return Details
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="returnDetailsContent">
+                    <!-- Return details will be populated by JavaScript -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Return Receipt Modal -->
+    <div class="modal fade" id="returnReceiptModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">
+                        <i class="bi bi-check-circle-fill me-2"></i>Return Processed
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center" id="returnReceiptContent">
+                    <!-- Return receipt will be populated by JavaScript -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-success" onclick="printReturnReceipt()">
+                        <i class="bi bi-printer me-1"></i>Print Receipt
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/api-handler.js"></script>
+    <script src="../js/returns/ReturnsAPI.js"></script>
+    <script src="../js/returns/ReturnsManager.js"></script>
+
+    <script>
+        // Global returns manager instance
+        let returnsManager;
+
+        // Initialize Highland Fresh Returns System
+        document.addEventListener('DOMContentLoaded', async function() {
+            console.log('=== Highland Fresh Returns System Initialization ===');
+            
+            try {
+                // Check authentication first
+                await checkAuth();
+                
+                // Initialize returns manager
+                returnsManager = new ReturnsManager();
+                returnsManager.init();
+                
+                // Setup additional event listeners
+                setupEventListeners();
+                updateCurrentTime();
+                setInterval(updateCurrentTime, 1000);
+                
+                // Focus on receipt input
+                focusReceiptInput();
+                
+                console.log('✅ Highland Fresh Returns System ready!');
+                
+            } catch (error) {
+                console.error('Returns system initialization failed:', error);
+                showError('Failed to initialize returns system. Please refresh and try again.');
+            }
+        });
+
+        // Authentication check
+        async function checkAuth() {
+            try {
+                let user = getLoggedInUser();
+                let sessionStorageValid = user && user.role;
+
+                if (!sessionStorageValid) {
+                    const response = await fetch('../api/SessionStatusAPI.php', { credentials: 'include' });
+                    const sessionStatus = await response.json();
+                    
+                    if (sessionStatus.success && sessionStatus.authenticated) {
+                        user = sessionStatus.user;
+                        sessionStorage.setItem('user', JSON.stringify(user));
+                    } else {
+                        alert('Session expired. Please login again.');
+                        window.location.href = 'login.html';
+                        return;
+                    }
+                }
+
+                if (!user || (user.role !== 'Cashier' && user.role !== 'Admin')) {
+                    alert('Access denied. Cashier or Admin access required.');
+                    window.location.href = 'login.html';
+                    return;
+                }
+
+                document.getElementById('currentUser').textContent = user.username;
+                console.log('✅ User authenticated:', user.username, user.role);
+            } catch (error) {
+                console.error('Authentication failed:', error);
+                window.location.href = 'login.html';
+            }
+        }
+
+        // Setup additional event listeners
+        function setupEventListeners() {
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                // F1 - Focus receipt input
+                if (e.key === 'F1') {
+                    e.preventDefault();
+                    focusReceiptInput();
+                }
+                // F2 - Show return history
+                if (e.key === 'F2') {
+                    e.preventDefault();
+                    showReturnHistory();
+                }
+                // Escape - Clear return
+                if (e.key === 'Escape') {
+                    clearCurrentReturn();
+                }
+            });
+
+            // Receipt input barcode scanner support
+            const receiptInput = document.getElementById('receiptNumberInput');
+            if (receiptInput) {
+                receiptInput.addEventListener('input', (e) => {
+                    // Auto-submit if barcode is scanned (typical barcode length)
+                    const value = e.target.value.trim();
+                    if (value.length >= 10 && /^[A-Z0-9]+$/.test(value)) {
+                        // Delay to ensure full barcode is scanned
+                        setTimeout(() => {
+                            if (e.target.value === value) {
+                                document.getElementById('receiptLookupForm').dispatchEvent(
+                                    new Event('submit', { bubbles: true, cancelable: true })
+                                );
+                            }
+                        }, 100);
+                    }
+                });
+            }
+        }
+
+        // Quick action functions
+        function focusReceiptInput() {
+            const receiptInput = document.getElementById('receiptNumberInput');
+            if (receiptInput) {
+                receiptInput.focus();
+                receiptInput.select();
+            }
+        }
+
+        function showReturnHistory() {
+            const historySection = document.querySelector('.return-history-section');
+            if (historySection) {
+                historySection.scrollIntoView({ behavior: 'smooth' });
+            }
+            if (returnsManager) {
+                returnsManager.loadReturnHistory();
+            }
+        }
+
+        function showEligibleSales() {
+            // This would show a list of sales eligible for return
+            showInfo('Eligible sales feature coming soon!');
+        }
+
+        function clearCurrentReturn() {
+            if (returnsManager) {
+                returnsManager.clearReturn();
+            }
+            focusReceiptInput();
+        }
+
+        function printReturnReceipt() {
+            window.print();
+        }
+
+        // Utility functions
+        function updateCurrentTime() {
+            const currentTimeElement = document.getElementById('currentTime');
+            if (currentTimeElement) {
+                currentTimeElement.textContent = new Date().toLocaleTimeString();
+            }
+        }
+
+        function showSuccess(message) {
+            showStatus(message, 'success');
+        }
+
+        function showError(message) {
+            showStatus(message, 'error');
+        }
+
+        function showInfo(message) {
+            showStatus(message, 'info');
+        }
+
+        function showStatus(message, type) {
+            const statusMessage = document.getElementById('statusMessage');
+            const alertDiv = statusMessage.querySelector('.alert');
+            
+            // Update alert classes based on type
+            let alertClass = 'alert-success';
+            let iconClass = 'bi-check-circle';
+            
+            switch(type) {
+                case 'error':
+                    alertClass = 'alert-danger';
+                    iconClass = 'bi-exclamation-triangle';
+                    break;
+                case 'warning':
+                    alertClass = 'alert-warning';
+                    iconClass = 'bi-exclamation-triangle';
+                    break;
+                case 'info':
+                    alertClass = 'alert-info';
+                    iconClass = 'bi-info-circle';
+                    break;
+            }
+            
+            alertDiv.className = `alert ${alertClass} alert-dismissible fade show`;
+            alertDiv.querySelector('i').className = `${iconClass} me-2`;
+            document.getElementById('statusText').textContent = message;
+            statusMessage.style.display = 'block';
+            
+            // Auto-hide after 5 seconds
+            setTimeout(() => {
+                statusMessage.style.display = 'none';
+            }, 5000);
+        }
+
+        function hideStatus() {
+            document.getElementById('statusMessage').style.display = 'none';
+        }
+
+        // Show/hide loading overlay
+        function showLoading(message) {
+            const overlay = document.getElementById('loadingOverlay');
+            const messageElement = document.getElementById('loadingMessage');
+            
+            if (messageElement) messageElement.textContent = message;
+            if (overlay) overlay.style.display = 'flex';
+        }
+
+        function hideLoading() {
+            const overlay = document.getElementById('loadingOverlay');
+            if (overlay) overlay.style.display = 'none';
+        }
+
+        // Logout function
+        async function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                try {
+                    await fetch('../api/LogoutAPI.php', { method: 'POST' });
+                    sessionStorage.clear();
+                    window.location.href = 'login.html';
+                } catch (error) {
+                    console.error('Logout error:', error);
+                    window.location.href = 'login.html';
+                }
+            }
+        }
+
+        // Export functions for global access
+        window.showSuccess = showSuccess;
+        window.showError = showError;
+        window.showInfo = showInfo;
+        window.showLoading = showLoading;
+        window.hideLoading = hideLoading;
+    </script>
+</body>
+</html>
